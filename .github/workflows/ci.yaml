@@ -1,0 +1,111 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+# One run per ref. A new push cancels the run for the commit it replaces on a pull request.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+
+  rat:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '11'
+    - name: Run Apache RAT license audit
+      run: make rat
+
+  tests:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Run Kubebuilder smoke and unit tests
+      run: make test
+    - name: Run helm lint
+      run: make helm-lint
+    - name: Run helm template
+      run: make helm-template
+    - name: Run e2e tests
+      run: make e2e
+
+  # Builds and pushes us-central1-docker.pkg.dev/unity-data-gke-mgmt/container-repository/druid-operator,
+  # tagged with the commit sha. Runs on pull requests and merges to main, never on a release tag: the
+  # release reuses the image built for the tagged commit.
+  containerize:
+    name: Containerize
+    if: github.ref_type != 'tag'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Unity-Technologies/ads-k2-apps/.github/workflows/ci.yaml@main
+    with:
+      ARTIFACT_REPOSITORY_NAME: druid-operator
+      tag_latest: main-only
+
+  # A release is a v* tag on a commit that was merged to main: the image for that sha already exists.
+  verify-image:
+    name: Find the image for the tagged commit
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Unity-Technologies/ads-k2-apps/.github/workflows/check-image.yaml@main
+    with:
+      ARTIFACT_REPOSITORY_NAME: druid-operator
+      revision: ${{ github.sha }}
+
+  # check-image succeeds with an empty digest when the tagged commit has no image; fail rather than skip the release
+  require-image:
+    name: Require the image
+    needs: verify-image
+    runs-on: ubuntu-latest
+    steps:
+    - run: test -n "${{ needs.verify-image.outputs.digest }}" || { echo "No image for ${{ github.sha }}: wait for the merge's build to finish"; exit 1; }
+
+  # Sets revision.prd and image.prd.main in ads-k2-apps data-platform/druid-operator/app.yaml
+  patch-k2:
+    name: Patch K2 ApplicationSet
+    needs: [verify-image, require-image]
+    concurrency:
+      group: patch-k2-prd
+      cancel-in-progress: false
+    uses: Unity-Technologies/ads-k2-apps/.github/workflows/patch-appset.yaml@main
+    with:
+      group: data-platform
+      application: druid-operator
+      environment: prd
+      revision: ${{ github.sha }}
+      image_names: main
+      image_tag: ${{ needs.verify-image.outputs.digest }}
+    secrets:
+      K2_ARGO_CD_PRIVATE_KEY: ${{ secrets.K2_ARGO_CD_PRIVATE_KEY }}

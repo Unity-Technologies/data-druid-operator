@@ -19,9 +19,11 @@ under the License.
 
 # Release Process
 
-Pushing a `v*` tag runs `.github/workflows/build_operator_image.yaml`, which pushes
-`us-central1-docker.pkg.dev/unity-data-gke-mgmt/container-repository/druid-operator:<tag>`
-(same registry and CI identity as the Druid image in `data-druid`).
+`.github/workflows/ci.yaml` runs the tests and builds the image on pull requests and merges to `main`
+(`us-central1-docker.pkg.dev/unity-data-gke-mgmt/container-repository/druid-operator:<sha>`). Merging does not deploy.
+
+A release is a `v*` tag. Pushing one finds the image built for the tagged commit and patches the operator's
+ApplicationSet in `ads-k2-apps` (`data-platform/druid-operator/app.yaml`) to that sha and image digest for `prd`.
 
 The operator is deployed with the KCL module in `deployment/`, not the Helm chart. It renders the CRDs, RBAC and Deployment:
 ```bash
@@ -29,7 +31,7 @@ cd deployment && PARAM_IMAGE_VERSION=<tag> kcl run
 ```
 
 ## Workflow
-All work happens on `main` (trunk-based). `master` is a read-only mirror of upstream (see `CONTRIBUTING.md`). Tags are cut from `main`.
+All work happens on `main` (trunk-based). `master` is a read-only mirror of upstream (see `CONTRIBUTING.md`). Tags are cut from `main`, on a commit whose CI run has finished.
 
 ## Steps
 
@@ -47,6 +49,4 @@ git checkout main && git pull origin main
 git tag <tag>
 git push origin <tag>
 ```
-
-### 3. Deploy
-Set the new `<tag>` as the image version for the operator's K2 application.
+The release run fails if no image exists for that commit, so wait for the merge's build to finish first.
