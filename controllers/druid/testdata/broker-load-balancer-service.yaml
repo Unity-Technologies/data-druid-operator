@@ -21,7 +21,7 @@ kind: Service
 metadata:
   annotations:
     service.beta.kubernetes.io/aws-load-balancer-internal: 0.0.0.0/0
-    druidOpResourceHash: vQE/6DfWCQnWFVvW3KxfOLBfdlA=
+    druidOpResourceHash: y/CC9XV673B4c+36iedvAzAcWUk=
   labels:
     app: druid
     druid_cr: druid-test

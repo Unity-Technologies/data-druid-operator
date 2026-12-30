@@ -1,23 +1,41 @@
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
 # Release Process
 
-## Prerequisites
-- Access to Docker Hub (`deepbi` org)
-- Access to build server (`root@65.109.2.88`)
-- Access to helm repo (`deep-bi/druid-operator-helm-repo`)
+`.github/workflows/ci.yaml` runs the tests and builds the image on pull requests and merges to `main`
+(`us-central1-docker.pkg.dev/unity-data-gke-mgmt/container-repository/druid-operator:<sha>`). Merging does not deploy.
+
+A release is a `v*` tag. Pushing one finds the image built for the tagged commit and patches the operator's
+ApplicationSet in `ads-k2-apps` (`data-platform/druid-operator/app.yaml`) to that sha and image digest for `prd`.
+
+The operator is deployed with the KCL module in `deployment/`, not the Helm chart. It renders the CRDs, RBAC and Deployment:
+```bash
+cd deployment && PARAM_IMAGE_VERSION=<tag> kcl run
+```
 
 ## Workflow
-All work happens on `master` (trunk-based). Feature/fix branches are merged to `master` via PR. Tags are cut directly from `master`. No long-lived release branches.
+All work happens on `main` (trunk-based). `master` is a read-only mirror of upstream (see `CONTRIBUTING.md`). Tags are cut from `main`, on a commit whose CI run has finished.
 
 ## Steps
 
-### 1. Merge changes to master
-```bash
-# Work on feature/fix branches, merge to master via PR
-git checkout master
-git pull origin master
-```
-
-### 2. Regenerate artifacts
+### 1. Regenerate artifacts
 After any changes to `apis/druid/v1alpha1/druid_types.go`:
 ```bash
 make generate    # updates zz_generated.deepcopy.go
@@ -25,63 +43,10 @@ make manifests   # updates CRD YAMLs in config/crd/bases/ and chart/crds/
 make api-docs    # updates docs/api_specifications/druid.md
 ```
 
-### 3. Update chart metadata
-In `chart/Chart.yaml`:
-- Bump `version` (chart version, e.g. `0.4.1`)
-- Set `appVersion` to the release tag (e.g. `v1.3.2`)
-
-In `chart/values.yaml`:
-- Set `image.repository` to `deepbi/druid-operator`
-- Verify `kube_rbac_proxy.image.repository` is `registry.k8s.io/kubebuilder/kube-rbac-proxy`
-
-### 4. Build and push the Docker image
+### 2. Tag the release
 ```bash
-# Build on remote server
-ssh root@65.109.2.88
-cd /tmp && rm -rf druid-operator
-git clone -b master --depth 1 https://github.com/deep-bi/druid-operator.git
-cd druid-operator
-docker build -t deepbi/druid-operator:<tag> .
-docker push deepbi/druid-operator:<tag>
-```
-
-### 5. Tag the release
-```bash
+git checkout main && git pull origin main
 git tag <tag>
 git push origin <tag>
 ```
-
-### 6. Package and publish the Helm chart
-```bash
-# Clone helm repo
-git clone git@github.com:deep-bi/druid-operator-helm-repo.git /tmp/druid-operator-helm-repo
-
-# Package
-helm package chart/ -d /tmp/druid-operator-helm-repo/helm-releases/
-
-# Regenerate index
-cd /tmp/druid-operator-helm-repo
-helm repo index . --url https://charts.deep.bi
-
-# Push
-git add -A
-git commit -m "release druid-operator chart <chart-version> (appVersion <tag>)"
-git push origin main
-```
-
-## Cherry-picking from upstream
-When cherry-picking commits from `datainfrahq/druid-operator`:
-```bash
-git remote add upstream https://github.com/datainfrahq/druid-operator.git
-git fetch upstream <branch>
-git cherry-pick <commit> --no-commit
-# Fix import paths: datainfrahq/druid-operator -> apache/druid-operator
-# Resolve conflicts, then commit
-```
-
-## Version History
-
-| Tag    | Chart | Changes |
-|--------|-------|---------|
-| v1.3.2 | 0.4.1 | Fix default healthcheck probe logic, DefaultProbes *bool, PVC annotation reconciliation, volume attribute class name, kube-rbac-proxy image fix |
-| v1.3.0 | 0.3.9 | Previous release |
+The release run fails if no image exists for that commit, so wait for the merge's build to finish first.

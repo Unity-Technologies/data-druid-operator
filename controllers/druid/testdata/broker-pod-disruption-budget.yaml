@@ -27,7 +27,7 @@ metadata:
   name: druid-druid-test-brokers
   namespace: test-namespace
   annotations:
-    druidOpResourceHash: DmYcIjqpkJs9KWZ/tfHgHPBJ/wo=
+    druidOpResourceHash: ZakiiX6JdBQhPVzbQI3wZ9723qo=
 spec:
   maxUnavailable: 1
   selector:

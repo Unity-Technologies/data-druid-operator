@@ -15,39 +15,14 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
-#
 
-name: Druid Operator
+import file
+import yaml
 
-on:
-  push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
-
-jobs:
-
-  rat:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - name: Set up Java
-      uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '11'
-    - name: Run Apache RAT license audit
-      run: make rat
-
-  tests:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - name: Run Kubebuilder smoke and unit tests
-      run: make test
-    - name: Run helm lint
-      run: make helm-lint
-    - name: Run helm template
-      run: make helm-template
-    - name: Run e2e tests
-      run: make e2e
+# The generated CRDs are read from the repository, so these paths hold only when `kcl run` starts in deployment/
+render_crds = lambda -> [any] {
+    [
+        *yaml.decode_all(file.read("../config/crd/bases/druid.apache.org_druids.yaml"))
+        *yaml.decode_all(file.read("../config/crd/bases/druid.apache.org_druidingestions.yaml"))
+    ]
+}

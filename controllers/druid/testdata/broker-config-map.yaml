@@ -66,4 +66,4 @@ metadata:
   name: druid-druid-test-brokers-config
   namespace: test-namespace
   annotations:
-    druidOpResourceHash: O3jmICgrTjJkMBlGlE05W7dGhA0=
+    druidOpResourceHash: PqSRtTitcPqc3/K7YfoLj3MV22I=
