@@ -82,4 +82,4 @@ metadata:
   name: druid-test-druid-common-config
   namespace: test-namespace
   annotations:
-    druidOpResourceHash: 1/BkoZEvfj+rB80LzeQeu6T7mhs=
+    druidOpResourceHash: oJziCFd/UXasKcb8vVF+iXAXlg0=

@@ -27,7 +27,7 @@ metadata:
     nodeSpecUniqueStr: druid-druid-test-brokers
     component: broker
   annotations:
-    druidOpResourceHash: Q+HvxwhK3mmgnAm97GEQpeWbDv0=
+    druidOpResourceHash: ZcCVsq05Aj5KptIhDS32YLH6xLY=
 spec:
   podManagementPolicy: Parallel
   replicas: 2

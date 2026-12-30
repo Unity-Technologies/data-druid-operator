@@ -27,7 +27,7 @@ metadata:
     nodeSpecUniqueStr: druid-druid-test-brokers
     component: broker
   annotations:
-    druidOpResourceHash: nQv/LmxctTSRsI5dtBe3jvN5WM8=
+    druidOpResourceHash: IQEXVwEydls5+/AlDNW081P6dLQ=
     kubernetes.io/cluster-scoped-annotation: "cluster"
     kubernetes.io/node-scoped-annotation: "broker"
     kubernetes.io/override-annotation: "node-scoped-annotation"

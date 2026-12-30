@@ -139,6 +139,7 @@ rat: rat-jar ## Run Apache RAT license audit (set ENABLE_RAT=false to skip).
 	  --input-exclude-std GIT \
 	  --input-exclude "**/*.png" \
 	  --input-exclude "**/*.sum" \
+	  --input-exclude "**/kcl.mod.lock" \
 	  --input-exclude "**/*.sh" \
 	  --input-exclude "**/zz_generated.*.go" \
 	  --input-exclude "**/PROJECT" \
